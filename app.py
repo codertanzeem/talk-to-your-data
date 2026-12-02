@@ -1,3 +1,4 @@
+import os
 from dotenv import load_dotenv
 load_dotenv()  # Load environment variables from .env file
 
@@ -18,7 +19,6 @@ def set_df(_df: pd.DataFrame):
     df = _df
 
 
-
 if "messages" not in st.session_state:
     st.session_state.messages = []  # Initialize the messages list in session state
 
@@ -33,7 +33,6 @@ def get_data_info():
     Columns and data types: {df.dtypes.to_string()}
     Shape: {df.shape}
     First Five Rows:{df.head().to_string()} 
-    
     """
     
      
@@ -69,10 +68,14 @@ def analyze_data(expression : str):
         return f"Error in analysis: {e}"
 
 
+# Fetch API key from Streamlit Cloud Secrets first, then fall back to local .env
+try:
+    groq_api_key = st.secrets["GROQ_API_KEY"]
+except Exception:
+    groq_api_key = os.getenv("GROQ_API_KEY")
 
 all_tools = [get_data_info, query_data, analyze_data]
-llm = ChatGroq(model = "openai/gpt-oss-20b")  # Initialize the Groq LLM
-
+llm = ChatGroq(model="openai/gpt-oss-20b", api_key=groq_api_key)  # Initialize the Groq LLM
 
 
 system_prompt = """ You are a data analysis assistant.You help users analyze their data. 
@@ -91,7 +94,8 @@ agent = create_agent(
     model=llm,
     tools=all_tools,
     system_prompt=system_prompt,
-    checkpointer=MemorySaver,)
+    checkpointer=MemorySaver,
+)
 
 
 def run_agent(user_input: str):
@@ -106,14 +110,7 @@ def run_agent(user_input: str):
     return answer
 
 
-
-
-
-
-#Lets build our UI using Streamlit
-
 # Let's build our UI using Streamlit
-
 st.title("Data Analysis Assistant")
 st.write("Upload your CSV file to start analysing your data.")
 
